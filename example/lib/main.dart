@@ -107,6 +107,19 @@ class _HomePageState extends State<HomePage> with BypassHttpClientMixin {
             'URL: ${e.cloudFlareException.url}\n'
             'State: ${e.cloudFlareException.state}';
       });
+
+      final result = await CloudFlareWebView.show(
+        context,
+        url: url,
+        cookieJar: _client!.cookieJar,
+        title: 'Solve Captcha',
+      );
+
+      if (result.success) {
+        _makeRequest();
+        return;
+      }
+
     } on DioException catch (e) {
       setState(() {
         _status = 'Error: ${e.type}';
