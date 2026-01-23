@@ -1,0 +1,40 @@
+name: cloudflare_bypass
+description: A Flutter package for bypassing CloudFlare protection using Dio HTTP client and WebView. Includes cookie management, interceptor chain, and automatic captcha resolution.
+version: 0.0.1
+homepage: https://github.com/lkrjangid1/cloudflare_bypass
+repository: https://github.com/lkrjangid1/cloudflare_bypass
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.16.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # HTTP Client
+  dio: ^5.4.0
+
+  # Cookie Management
+  cookie_jar: ^4.0.8
+  dio_cookie_manager: ^3.1.1
+
+  # WebView
+  webview_flutter: ^4.4.2
+  webview_flutter_android: ^3.12.0
+  webview_flutter_wkwebview: ^3.9.2
+
+  # Storage
+  path_provider: ^2.1.1
+
+  # HTML Parsing
+  html: ^0.15.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  mockito: ^5.4.4
+  build_runner: ^2.4.8
+
+flutter:
