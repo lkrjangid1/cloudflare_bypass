@@ -17,8 +17,15 @@ Add this to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
+  cloudflare_bypass: any
+```
+
+For local development:
+
+```yaml
+dependencies:
   cloudflare_bypass:
-    path: ../cloudflare_bypass  # or from pub.dev when published
+    path: ../cloudflare_bypass
 ```
 
 ## Quick Start
