@@ -26,6 +26,12 @@ export 'src/webview/request_interceptor.dart';
 export 'src/models/intercepted_request.dart';
 export 'src/models/bypass_result.dart';
 
+// Proxy support
+export 'src/proxy/proxy_config.dart';
+export 'src/proxy/proxy_exception.dart';
+export 'src/proxy/proxy_interceptor.dart';
+export 'src/proxy/proxy_service.dart';
+
 // Client
 export 'src/client/client_config.dart';
 export 'src/client/bypass_http_client.dart';

@@ -38,6 +38,8 @@ class _HomePageState extends State<HomePage> with BypassHttpClientMixin {
   String _response = '';
   String _cookies = '';
   bool _isLoading = false;
+  bool _useProxy = false;
+  String _proxyCountry = 'us';
 
   BypassHttpClient? _client;
 
@@ -49,15 +51,26 @@ class _HomePageState extends State<HomePage> with BypassHttpClientMixin {
 
   Future<void> _initClient() async {
     _client = await BypassHttpClient.create(
-      config: const ClientConfig(
+      config: ClientConfig(
         enableLogging: true,
-        cloudFlareBypassTimeout: Duration(minutes: 2),
+        cloudFlareBypassTimeout: const Duration(minutes: 2),
+        proxyConfig: ProxyConfig(
+          enabled: _useProxy,
+          proxyCountry: _proxyCountry,
+          autoRotateCountry: true,
+          enableCache: true,
+        ),
       ),
     );
     initHttpClient(_client!);
     setState(() {
-      _status = 'Client initialized';
+      _status = 'Client initialized${_useProxy ? ' (proxy: $_proxyCountry)' : ''}';
     });
+  }
+
+  Future<void> _reinitClientWithProxy() async {
+    _client?.close();
+    await _initClient();
   }
 
   @override
@@ -100,6 +113,13 @@ class _HomePageState extends State<HomePage> with BypassHttpClientMixin {
 
       // Get cookies
       await _loadCookies(Uri.parse(url));
+    } on ProxyDioError catch (e) {
+      setState(() {
+        _status = 'Proxy Error: ${e.proxyException.message}';
+        _response = 'Proxy request failed.\n\n'
+            'URL: ${e.proxyException.url}\n'
+            'Error: ${e.proxyException.message}';
+      });
     } on CloudFlareDioError catch (e) {
       setState(() {
         _status = 'CloudFlare Error: ${e.cloudFlareException.message}';
@@ -256,6 +276,76 @@ class _HomePageState extends State<HomePage> with BypassHttpClientMixin {
                 prefixIcon: Icon(Icons.link),
               ),
               keyboardType: TextInputType.url,
+            ),
+            const SizedBox(height: 16),
+
+            // Proxy Settings
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.vpn_key, size: 20),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Proxy Settings',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const Spacer(),
+                        Switch(
+                          value: _useProxy,
+                          onChanged: (value) async {
+                            setState(() {
+                              _useProxy = value;
+                            });
+                            await _reinitClientWithProxy();
+                          },
+                        ),
+                      ],
+                    ),
+                    if (_useProxy) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Text('Country: '),
+                          const SizedBox(width: 8),
+                          DropdownButton<String>(
+                            value: _proxyCountry,
+                            items: ProxyConfig.availableCountries.map((c) {
+                              return DropdownMenuItem(
+                                value: c,
+                                child: Text(c.toUpperCase()),
+                              );
+                            }).toList(),
+                            onChanged: (value) async {
+                              if (value != null) {
+                                setState(() {
+                                  _proxyCountry = value;
+                                });
+                                await _reinitClientWithProxy();
+                              }
+                            },
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: () {
+                              _client?.rotateProxyCountry();
+                              setState(() {
+                                _status = 'Rotated to next proxy country';
+                              });
+                            },
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: const Text('Rotate'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 16),
 

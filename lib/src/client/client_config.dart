@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../proxy/proxy_config.dart';
+
 /// Configuration for the BypassHttpClient.
 class ClientConfig {
   /// Base URL for all requests.
@@ -53,6 +55,9 @@ class ClientConfig {
   /// Source identifier for tracking.
   final String? source;
 
+  /// Proxy configuration for Proxyium proxy support.
+  final ProxyConfig proxyConfig;
+
   const ClientConfig({
     this.baseUrl,
     this.userAgent = defaultUserAgent,
@@ -71,6 +76,7 @@ class ClientConfig {
     this.cloudFlareBypassTimeout = const Duration(minutes: 2),
     this.useInterceptClient = false,
     this.source,
+    this.proxyConfig = const ProxyConfig(),
   });
 
   /// Default Chrome mobile user agent.
@@ -125,6 +131,7 @@ class ClientConfig {
     Duration? cloudFlareBypassTimeout,
     bool? useInterceptClient,
     String? source,
+    ProxyConfig? proxyConfig,
   }) {
     return ClientConfig(
       baseUrl: baseUrl ?? this.baseUrl,
@@ -144,6 +151,7 @@ class ClientConfig {
       cloudFlareBypassTimeout: cloudFlareBypassTimeout ?? this.cloudFlareBypassTimeout,
       useInterceptClient: useInterceptClient ?? this.useInterceptClient,
       source: source ?? this.source,
+      proxyConfig: proxyConfig ?? this.proxyConfig,
     );
   }
 }
@@ -167,6 +175,7 @@ class ClientConfigBuilder {
   Duration _cloudFlareBypassTimeout = const Duration(minutes: 2);
   bool _useInterceptClient = false;
   String? _source;
+  ProxyConfig _proxyConfig = const ProxyConfig();
 
   ClientConfigBuilder baseUrl(String url) {
     _baseUrl = url;
@@ -253,6 +262,17 @@ class ClientConfigBuilder {
     return this;
   }
 
+  ClientConfigBuilder proxyConfig(ProxyConfig config) {
+    _proxyConfig = config;
+    return this;
+  }
+
+  /// Enables proxy mode with optional country.
+  ClientConfigBuilder useProxy({bool enabled = true, String country = 'us'}) {
+    _proxyConfig = _proxyConfig.copyWith(enabled: enabled, proxyCountry: country);
+    return this;
+  }
+
   ClientConfig build() {
     return ClientConfig(
       baseUrl: _baseUrl,
@@ -272,6 +292,7 @@ class ClientConfigBuilder {
       cloudFlareBypassTimeout: _cloudFlareBypassTimeout,
       useInterceptClient: _useInterceptClient,
       source: _source,
+      proxyConfig: _proxyConfig,
     );
   }
 }

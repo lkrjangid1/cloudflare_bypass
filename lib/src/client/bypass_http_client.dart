@@ -8,6 +8,8 @@ import '../cookies/persistent_cookie_jar.dart';
 import '../interceptors/cloudflare_interceptor.dart';
 import '../interceptors/common_headers_interceptor.dart';
 import '../interceptors/rate_limit_interceptor.dart';
+import '../proxy/proxy_interceptor.dart';
+import '../proxy/proxy_service.dart' show ProxyResult, ProxyService;
 import 'client_config.dart';
 
 /// Callback for handling CloudFlare challenges.
@@ -55,12 +57,21 @@ class BypassHttpClient {
   /// Current build context for showing bypass UI.
   BuildContext? _context;
 
+  /// Proxy interceptor for routing requests through Proxyium.
+  final ProxyInterceptor? _proxyInterceptor;
+
+  /// Proxy service for direct proxy access.
+  final ProxyService? _proxyService;
+
   BypassHttpClient._({
     required this.dio,
     required this.cookieJar,
     required this.config,
     this.onCloudFlareChallenge,
-  });
+    ProxyInterceptor? proxyInterceptor,
+    ProxyService? proxyService,
+  })  : _proxyInterceptor = proxyInterceptor,
+        _proxyService = proxyService;
 
   /// Creates a new BypassHttpClient with default configuration.
   static Future<BypassHttpClient> create({
@@ -74,12 +85,31 @@ class BypassHttpClient {
     // Create Dio instance
     final dio = Dio(config.toBaseOptions());
 
+    // Create proxy service and interceptor if proxy is configured
+    ProxyService? proxyService;
+    ProxyInterceptor? proxyInterceptor;
+
+    if (config.proxyConfig.enabled) {
+      proxyService = ProxyService(
+        config: config.proxyConfig,
+        cookieJar: jar,
+        onLog: config.enableLogging ? (msg) => print(msg) : null,
+      );
+      proxyInterceptor = ProxyInterceptor(
+        proxyService: proxyService,
+        config: config.proxyConfig,
+        onLog: config.enableLogging ? (msg) => print(msg) : null,
+      );
+    }
+
     // Create the client first so we can reference it in interceptors
     final client = BypassHttpClient._(
       dio: dio,
       cookieJar: jar,
       config: config,
       onCloudFlareChallenge: onCloudFlareChallenge,
+      proxyInterceptor: proxyInterceptor,
+      proxyService: proxyService,
     );
 
     // Add interceptors in order
@@ -96,11 +126,30 @@ class BypassHttpClient {
     final jar = CookieJar();
     final dio = Dio(config.toBaseOptions());
 
+    // Create proxy service and interceptor if proxy is configured
+    ProxyService? proxyService;
+    ProxyInterceptor? proxyInterceptor;
+
+    if (config.proxyConfig.enabled) {
+      proxyService = ProxyService(
+        config: config.proxyConfig,
+        cookieJar: jar,
+        onLog: config.enableLogging ? (msg) => print(msg) : null,
+      );
+      proxyInterceptor = ProxyInterceptor(
+        proxyService: proxyService,
+        config: config.proxyConfig,
+        onLog: config.enableLogging ? (msg) => print(msg) : null,
+      );
+    }
+
     final client = BypassHttpClient._(
       dio: dio,
       cookieJar: jar,
       config: config,
       onCloudFlareChallenge: onCloudFlareChallenge,
+      proxyInterceptor: proxyInterceptor,
+      proxyService: proxyService,
     );
 
     client._setupInterceptors();
@@ -109,6 +158,11 @@ class BypassHttpClient {
   }
 
   void _setupInterceptors() {
+    // 0. Proxy interceptor (first, to route requests through proxy)
+    if (_proxyInterceptor != null) {
+      dio.interceptors.add(_proxyInterceptor!);
+    }
+
     // 1. Common headers interceptor
     if (config.addCommonHeaders) {
       dio.interceptors.add(
@@ -370,6 +424,46 @@ class BypassHttpClient {
     return dio.fetch<T>(requestOptions);
   }
 
+  // Proxy management methods
+
+  /// Returns true if proxy is currently enabled.
+  bool get isProxyEnabled => _proxyInterceptor?.config.enabled ?? false;
+
+  /// Gets the current proxy country.
+  String? get proxyCountry => _proxyInterceptor?.config.proxyCountry;
+
+  /// Enables or disables proxy mode at runtime.
+  void setProxyEnabled(bool enabled) {
+    _proxyInterceptor?.setEnabled(enabled);
+  }
+
+  /// Sets the proxy country at runtime.
+  void setProxyCountry(String country) {
+    _proxyInterceptor?.setCountry(country);
+  }
+
+  /// Rotates to the next proxy country (if auto-rotation is configured).
+  void rotateProxyCountry() {
+    _proxyInterceptor?.rotateCountry();
+  }
+
+  /// Clears the proxy URL cache.
+  void clearProxyCache() {
+    _proxyInterceptor?.clearCache();
+  }
+
+  /// Gets a URL through proxy directly (bypasses interceptor chain).
+  /// Useful when you want to proxy a specific request without affecting others.
+  Future<ProxyResult?> fetchThroughProxy(
+    String url, {
+    Map<String, dynamic>? headers,
+    String? method,
+    dynamic data,
+  }) async {
+    if (_proxyService == null) return null;
+    return _proxyService!.fetch(url, headers: headers, method: method, data: data);
+  }
+
   // Cookie management methods
 
   /// Gets cookies for a URL.
@@ -389,6 +483,7 @@ class BypassHttpClient {
 
   /// Closes the client and releases resources.
   void close({bool force = false}) {
+    _proxyInterceptor?.dispose();
     dio.close(force: force);
   }
 }
